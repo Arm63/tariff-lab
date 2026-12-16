@@ -5,16 +5,14 @@ on:
     branches: [main]
   push:
     branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
 
 jobs:
-  test:
-    name: Test
+  build:
+    name: Test and build
     # Python 3.9 (README minimum) has no build for Ubuntu 26.04.
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v5
 
@@ -32,36 +30,5 @@ jobs:
       - name: Check frontend syntax
         run: node --check frontend/app.js
 
-  deploy:
-    name: Deploy to GitHub Pages
-    needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
       - name: Build static site
         run: python app.py --build
-
-      - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: dist
-
-      - id: deployment
-        uses: actions/deploy-pages@v4
