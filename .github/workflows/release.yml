@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
 
+# Every job lists the access it needs; nothing else is granted.
+permissions: {}
+
 jobs:
   build:
     name: Test and build
@@ -120,6 +123,57 @@ jobs:
             < "$RUNNER_TEMP/release/review_input.txt" \
             > "$RUNNER_TEMP/release/ai.json"
 
-      - name: Decide (report only, nothing is published yet)
+      - name: Decide
         id: decide
         run: python ci/release_decision.py finalize --workdir "$RUNNER_TEMP/release"
+
+  publish:
+    name: Publish catalog
+    needs: [build, decision]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      (needs.decision.outputs.decision == 'auto' || needs.decision.outputs.decision == 'review')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # One release at a time; a queued release never cancels one in progress.
+    concurrency:
+      group: publish-catalog
+      cancel-in-progress: false
+    # Only the code-validated decision picks between two fixed names.
+    environment:
+      name: ${{ needs.decision.outputs.decision == 'auto' && 'github-pages' || 'review-required' }}
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Confirm candidate is still the latest commit on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$latest" != "$GITHUB_SHA" ]; then
+            echo "::error::main moved to $latest after $GITHUB_SHA was tested. Not publishing an older commit."
+            exit 1
+          fi
+
+      - name: Deploy tested artifact
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Record release
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          DECISION: ${{ needs.decision.outputs.decision }}
+          DECIDED_BY: ${{ needs.decision.outputs.decided_by }}
+        run: |
+          {
+            echo "## Published"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+            echo "| Site | $PAGE_URL |"
+            echo "| Decision | $DECISION ($DECIDED_BY) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Published $GITHUB_SHA to $PAGE_URL"
