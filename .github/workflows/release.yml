@@ -47,3 +47,31 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: dist
+
+  decision:
+    name: Release decision
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      decision: ${{ steps.decide.outputs.decision }}
+      reason: ${{ steps.decide.outputs.reason }}
+      decided_by: ${{ steps.decide.outputs.decided_by }}
+      baseline: ${{ steps.decide.outputs.baseline }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.9"
+
+      - name: Decide (report only, nothing is published yet)
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python ci/release_decision.py --candidate "$GITHUB_SHA"
