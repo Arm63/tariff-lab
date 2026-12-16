@@ -70,8 +70,51 @@ jobs:
         with:
           python-version: "3.9"
 
-      - name: Decide (report only, nothing is published yet)
-        id: decide
+      - name: Apply code rules
+        id: prepare
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python ci/release_decision.py --candidate "$GITHUB_SHA"
+        run: python ci/release_decision.py prepare --candidate "$GITHUB_SHA" --workdir "$RUNNER_TEMP/release"
+
+      - uses: actions/setup-node@v5
+        if: steps.prepare.outputs.ai_eligible == 'true'
+        with:
+          node-version: "20"
+
+      - name: Install Claude Code
+        if: steps.prepare.outputs.ai_eligible == 'true'
+        run: npm install --global @anthropic-ai/claude-code@2.1.348
+
+      # The only step that can read the model credential. It sees just the UI
+      # diff, has no tools, and any failure leaves no reply, which means review.
+      - name: AI review (Claude Code, no tools)
+        if: steps.prepare.outputs.ai_eligible == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          if [ -z "${ANTHROPIC_API_KEY:-}${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+            echo "::warning::No Claude credential secret is set, so this release needs review."
+            exit 0
+          fi
+          timeout 240 claude --print \
+            --model claude-opus-5-5 \
+            --tools "" \
+            --setting-sources "" \
+            --strict-mcp-config \
+            --disable-slash-commands \
+            --no-session-persistence \
+            --max-budget-usd 1 \
+            --system-prompt-file ci/ai_review_prompt.md \
+            --output-format json \
+            --json-schema "$(cat ci/ai_review_schema.json)" \
+            < "$RUNNER_TEMP/release/review_input.txt" \
+            > "$RUNNER_TEMP/release/ai.json"
+
+      - name: Decide (report only, nothing is published yet)
+        id: decide
+        run: python ci/release_decision.py finalize --workdir "$RUNNER_TEMP/release"
