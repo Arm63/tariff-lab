@@ -21,7 +21,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_sevan_plan_present(self):
         ids = [plan["id"] for plan in get_plans()["plans"]]
-        self.assertIn("sevanx", ids)
+        self.assertIn("sevan", ids)
 
     def test_pages_matches_live_api(self):
         with tempfile.TemporaryDirectory() as directory:
