@@ -58,7 +58,7 @@ function render() {
     set("li:nth-child(2) span", mins(plan.minutes) + text(" local calls", " զանգ ՀՀ-ում"));
     set("li:nth-child(3) span", plan.roaming_gb ? data(plan.roaming_gb) + text(" roaming", " ռոումինգ")
       : text("No roaming", "Առանց ռոումինգի"));
-    set(".details span", text("View details", "Մանրամասներ"));
+    set(".details span", text("See details", "Մանրամասներ"));
     card.querySelector(".details").onclick = () => details(plan);
     $("#plans").append(card);
   }
