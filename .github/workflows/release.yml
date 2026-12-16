@@ -70,6 +70,11 @@ jobs:
         with:
           python-version: "3.9"
 
+      - name: Verify reviewer rule
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python ci/release_decision.py check-reviewer
+
       - name: Apply code rules
         id: prepare
         env:
