@@ -6,9 +6,10 @@ rules already allow, and missing or unclear evidence always means review.
 The workflow runs this in two steps around the model call, so only the model
 step ever sees the API key:
 
-    prepare   compare with the last published commit; write the diff for the
-              AI reviewer only when every change is in a UI file
-    finalize  combine the code rules with the AI reply (if any) and report
+    check-reviewer  stop unless the review-required environment has a reviewer
+    prepare         compare with the last published commit; write the diff for
+                    the AI reviewer only when every change is in a UI file
+    finalize        combine the code rules with the AI reply (if any) and report
 """
 import argparse
 import collections
@@ -22,6 +23,7 @@ from pathlib import Path
 
 AI_REVIEWABLE = frozenset({"frontend/index.html", "frontend/style.css", "frontend/app.js"})
 PUBLISH_JOB = "Publish catalog"
+REVIEW_ENVIRONMENT = "review-required"
 WORKFLOW_FILE = "release.yml"
 
 Decision = collections.namedtuple("Decision", "decision reason decided_by")
@@ -158,6 +160,22 @@ def github_fetch(repository, token):
     return fetch
 
 
+def reviewer_rule_problem(fetch):
+    """Why the review-required environment cannot be trusted, or None if it can."""
+    try:
+        environment = fetch(f"environments/{REVIEW_ENVIRONMENT}")
+    except Exception as error:
+        return f"Could not verify the {REVIEW_ENVIRONMENT} environment ({error})."
+    reviewers = [reviewer for rule in environment.get("protection_rules") or []
+                 if rule.get("type") == "required_reviewers"
+                 for reviewer in rule.get("reviewers") or []]
+    if not reviewers:
+        return f"The {REVIEW_ENVIRONMENT} environment has no required reviewer."
+    if not environment.get("deployment_branch_policy"):
+        return f"The {REVIEW_ENVIRONMENT} environment accepts deployments from any branch."
+    return None
+
+
 # --- Steps -----------------------------------------------------------------
 
 def evaluate(candidate, fetch, current_run_id):
@@ -260,9 +278,16 @@ def main(argv=None):
     first.add_argument("--workdir", required=True)
     second = steps.add_parser("finalize")
     second.add_argument("--workdir", required=True)
+    steps.add_parser("check-reviewer", help=f"stop unless {REVIEW_ENVIRONMENT} requires a reviewer")
     args = parser.parse_args(argv)
 
-    if args.step == "prepare":
+    if args.step == "check-reviewer":
+        problem = reviewer_rule_problem(github_fetch(os.environ["GITHUB_REPOSITORY"], os.environ["GH_TOKEN"]))
+        if problem:
+            print(f"::error::{problem} Releases stop until the reviewer rule is restored.")
+            return 1
+        print(f"{REVIEW_ENVIRONMENT} requires a reviewer and is limited to selected branches.")
+    elif args.step == "prepare":
         fetch = github_fetch(os.environ["GITHUB_REPOSITORY"], os.environ["GH_TOKEN"])
         eligible = prepare(args.candidate, fetch, os.environ.get("GITHUB_RUN_ID", ""), args.workdir)
         set_outputs(ai_eligible=str(eligible).lower())

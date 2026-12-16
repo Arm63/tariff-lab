@@ -15,6 +15,7 @@ from ci.release_decision import (
     parse_claude_output,
     parse_name_status,
     review_input,
+    reviewer_rule_problem,
     write_state,
 )
 
@@ -212,6 +213,38 @@ class FinalizeTests(unittest.TestCase):
         blocked = ("review", "Changes outside the UI files need a person: db/002_bonus.sql", "code")
         result = self.run_finalize(claude_envelope(AUTO), changes=UI_AND_SQL, code_decision=blocked)
         self.assertEqual((result.decision, result.decided_by), ("review", "code"))
+
+
+def review_environment(reviewers=("Arm63",), branch_policy=True):
+    rules = [{"type": "branch_policy"}]
+    if reviewers is not None:
+        rules.append({"type": "required_reviewers", "prevent_self_review": False,
+                      "reviewers": [{"type": "User", "reviewer": {"login": name}} for name in reviewers]})
+    policy = {"protected_branches": False, "custom_branch_policies": True} if branch_policy else None
+    return {"name": "review-required", "protection_rules": rules, "deployment_branch_policy": policy}
+
+
+class ReviewerRuleTests(unittest.TestCase):
+    def check(self, environment=None, error=None):
+        def fetch(path):
+            self.assertEqual(path, "environments/review-required")
+            if error:
+                raise error
+            return environment
+        return reviewer_rule_problem(fetch)
+
+    def test_reviewer_and_branch_rule_pass(self):
+        self.assertIsNone(self.check(review_environment()))
+
+    def test_missing_reviewer_rule_stops(self):
+        self.assertIn("required reviewer", self.check(review_environment(reviewers=None)))
+        self.assertIn("required reviewer", self.check(review_environment(reviewers=())))
+
+    def test_unrestricted_branches_stop(self):
+        self.assertIn("branch", self.check(review_environment(branch_policy=False)))
+
+    def test_missing_environment_or_api_error_stops(self):
+        self.assertIn("Could not verify", self.check(error=OSError("HTTP Error 404: Not Found")))
 
 
 if __name__ == "__main__":
