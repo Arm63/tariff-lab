@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Tariff Lab · Armenia</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="internet" viewBox="0 0 24 24"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 20h.01"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><path d="M5 3h3l2 5-2.5 2.5a15 15 0 0 0 6 6L16 14l5 2v3a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2Z"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+  </svg>
+  <header><div class="wrap">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Tariff Lab</div>
+    <div class="locale"><span class="flag" aria-hidden="true"></span><span data-hy="Հայաստան">Armenia</span></div>
+    <div class="languages">
+      <button lang="en" aria-pressed="true">EN</button>
+      <button lang="hy" aria-pressed="false">ՀԱՅ</button>
+    </div>
+  </div></header>
+  <main class="wrap">
+    <h1 data-hy="Ընտրեք Ձեր սակագնային պլանը">Find your mobile plan</h1>
+    <p class="lead" data-hy="Նշեք ամսական սպառումը՝ ամենամատչելի տարբերակը գտնելու համար։">Set your monthly usage to find the lowest-priced plan that fits.</p>
+    <form id="usage">
+      <label for="data"><span><svg><use href="#internet"/></svg><span data-hy="Ինտերնետ">Mobile data</span><span id="gb"></span></span>
+        <input id="data" type="range" min="0" max="60" step="1" value="20">
+      </label>
+      <label for="calls"><span><svg><use href="#phone"/></svg><span data-hy="Զանգեր ՀՀ-ում">Local calls</span><span id="min"></span></span>
+        <input id="calls" type="range" min="0" max="1500" step="50" value="500">
+      </label>
+      <label class="roam"><span><svg><use href="#globe"/></svg><span data-hy="Ռոումինգ">Roaming</span></span>
+        <input id="roaming" type="checkbox" role="switch">
+      </label>
+      <button type="reset" data-hy="Վերակայել">Reset</button>
+    </form>
+    <p id="status" role="status"></p>
+    <section id="plans" aria-label="Plans"></section>
+    <footer data-hy="Ուսումնական օրինակ է։ Բոլոր սակագները մտացածին են։">Workshop demo only. All plans and prices are fictional.</footer>
+  </main>
+  <template id="card">
+    <article>
+      <div class="scene"><h2></h2><span class="badge"></span></div>
+      <div class="body">
+        <div class="price"><strong></strong> <span></span></div>
+        <ul>
+          <li><svg><use href="#internet"/></svg><span></span></li>
+          <li><svg><use href="#phone"/></svg><span></span></li>
+          <li><svg><use href="#globe"/></svg><span></span></li>
+        </ul>
+        <button class="details"><span></span><svg><use href="#arrow"/></svg></button>
+      </div>
+    </article>
+  </template>
+  <dialog aria-labelledby="name">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <h2 id="name"></h2>
+    <p id="match"></p>
+    <table><thead><tr><th></th><th data-hy="Պահանջվող">You need</th><th data-hy="Ներառված">Included</th></tr></thead><tbody></tbody></table>
+    <p id="fee"></p>
+  </dialog>
+</body>
+</html>
