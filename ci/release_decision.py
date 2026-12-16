@@ -104,6 +104,24 @@ def parse_claude_output(text):
     return answer
 
 
+def describe_claude_failure(text):
+    """One safe line saying why a Claude reply was unusable (no secrets in it)."""
+    if not text or not text.strip():
+        return "no output (missing key, timeout or crash)"
+    try:
+        envelope = json.loads(text)
+    except ValueError:
+        return "output was not JSON"
+    if not isinstance(envelope, dict):
+        return "output was not a JSON object"
+    parts = [f"{key}={envelope[key]}" for key in ("subtype", "is_error", "api_error_status")
+             if envelope.get(key) not in (None, "")]
+    message = " ".join(str(envelope.get("result") or "").split())[:200]
+    if message:
+        parts.append(f"message: {message}")
+    return "; ".join(parts) or "reply had no answer"
+
+
 # --- Git -------------------------------------------------------------------
 
 def git(*args, cwd=None):
@@ -223,9 +241,10 @@ def finalize(workdir):
         return state, Decision(*state["code_decision"])
     changes = [(status, tuple(paths)) for status, paths in state["changes"]]
     reply = workdir / "ai.json"
-    answer = parse_claude_output(reply.read_text(encoding="utf-8")) if reply.is_file() else None
+    text = reply.read_text(encoding="utf-8") if reply.is_file() else ""
+    answer = parse_claude_output(text)
     if answer is None:
-        return state, review("No usable AI reply (missing key, timeout, error or invalid output).")
+        return state, review(f"No usable AI reply ({describe_claude_failure(text)}).")
     return state, decide(state["baseline"], changes, answer)
 
 
